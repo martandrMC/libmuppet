@@ -39,7 +39,8 @@ void *arena_alloc(arena_t *arena, size_t block_size_bytes) {
 	arena_region_t *current = arena->last;
 	size_t block_size = ROUNDUP(block_size_bytes);
 	if(current == NULL || block_size + current->used > current->size) {
-		arena_region_t *new_region = make_region(arena->min_region_size, block_size);
+		arena_region_t *new_region = make_region(
+			arena->min_region_size, block_size);
 		if(new_region == NULL) return NULL;
 
 		if(current != NULL) current->next = new_region;
@@ -58,19 +59,20 @@ void *arena_expand(arena_t *arena, size_t block_size_bytes) {
 	size_t block_size = ROUNDUP(block_size_bytes);
 	arena_region_t *last = arena->last;
 
-	if(block_size + arena->last_alloc_start > last->size) {
-		arena_region_t *new_region = make_region(arena->min_region_size, block_size);
-		if(new_region == NULL) return NULL;
-
-		memcpy(&new_region->data[0], &last->data[arena->last_alloc_start],
-			(last->used - arena->last_alloc_start) * sizeof(uintptr_t));
-
-		arena->last = last->next = new_region;
-		arena->last->used = block_size;
-		arena->last_alloc_start = 0;
-		return &new_region->data[0];
-	} else {
+	if(block_size + arena->last_alloc_start <= last->size) {
 		last->used = block_size + arena->last_alloc_start;
 		return &last->data[arena->last_alloc_start];
 	}
+
+	arena_region_t *new_region = make_region(
+		arena->min_region_size, block_size);
+	if(new_region == NULL) return NULL;
+
+	memcpy(&new_region->data[0], &last->data[arena->last_alloc_start],
+		(last->used - arena->last_alloc_start) * sizeof(uintptr_t));
+
+	arena->last = last->next = new_region;
+	arena->last->used = block_size;
+	arena->last_alloc_start = 0;
+	return &new_region->data[0];
 }
